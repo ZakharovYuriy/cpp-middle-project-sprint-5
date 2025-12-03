@@ -5,6 +5,7 @@
 #include <format>
 #include <numbers>
 #include <ranges>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -294,17 +295,44 @@ struct std::formatter<std::vector<geometry::Point2D>> {
 
     constexpr auto parse(std::format_parse_context &ctx) {
         auto it = ctx.begin();
+        auto end = ctx.end();
+        std::string_view spec(it, static_cast<size_t>(end - it));
+        constexpr std::string_view new_line_spec = "new_line";
 
-        /* ваш код здесь */
+        if (!spec.empty() && spec.starts_with(new_line_spec)) {
+            use_new_line = true;
+            it += new_line_spec.size();
+            spec.remove_prefix(new_line_spec.size());
+        }
+        if (it != end && *it != '}') {
+            throw std::format_error("invalid format for vector<Point2D>");
+        }
 
         return it;
     }
 
     template <typename FormatContext>
     auto format(const std::vector<geometry::Point2D> &v, FormatContext &ctx) {
+        auto out = ctx.out();
+        out = std::format_to(out, "[");
 
-        /* ваш код здесь */
-        return ctx.out();
+        if (!v.empty()) {
+            if (use_new_line) {
+                for (const auto &point : v) {
+                    out = std::format_to(out, "\n\t{}", point);
+                }
+                out = std::format_to(out, "\n");
+            } else {
+                for (size_t i = 0; i < v.size(); ++i) {
+                    if (i > 0) {
+                        out = std::format_to(out, " ");
+                    }
+                    out = std::format_to(out, "{}", v[i]);
+                }
+            }
+        }
+
+        return std::format_to(out, "]");
     }
 };
 
