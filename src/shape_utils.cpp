@@ -88,7 +88,7 @@ std::optional<T> createFirstOptValue(bool cond, T value) {
         return Circle{{v[0], v[1]}, v[2]};
 */
 std::optional<Shape> MakeCircle(const std::vector<double> &v) {
-    return createFirstOptValue(v.size() != 3, std::cref(v))
+    return createFirstOptValue(v.size() == 3, std::cref(v))
         .and_then([](auto ref) -> std::optional<Circle> {
             const auto &v = ref.get();
             if (v[2] <= 0)
@@ -105,7 +105,7 @@ std::optional<Shape> MakeCircle(const std::vector<double> &v) {
         return Line{{v[0], v[1]}, {v[2], v[3]}};
 */
 std::optional<Shape> MakeLine(const std::vector<double> &v) {
-    return createFirstOptValue(v.size() != 4, std::cref(v))
+    return createFirstOptValue(v.size() == 4, std::cref(v))
         .and_then([](auto ref) -> std::optional<Line> {
             const auto &v = ref.get();
             return Line{{v[0], v[1]}, {v[2], v[3]}};
@@ -120,7 +120,7 @@ std::optional<Shape> MakeLine(const std::vector<double> &v) {
         return Triangle{{v[0], v[1]}, {v[2], v[3]}, {v[4], v[5]}};
 */
 std::optional<Shape> MakeTriangle(const std::vector<double> &v) {
-    return createFirstOptValue(v.size() != 6, std::cref(v))
+    return createFirstOptValue(v.size() == 6, std::cref(v))
         .and_then([](auto ref) -> std::optional<Triangle> {
             const auto &v = ref.get();
             return Triangle{{v[0], v[1]}, {v[2], v[3]}, {v[4], v[5]}};
@@ -136,7 +136,7 @@ std::optional<Shape> MakeTriangle(const std::vector<double> &v) {
         return Rectangle{{v[0], v[1]}, v[2], v[3]};
 */
 std::optional<Shape> MakeRectangle(const std::vector<double> &v) {
-    return createFirstOptValue(v.size() != 4, std::cref(v))
+    return createFirstOptValue(v.size() == 4, std::cref(v))
         .and_then([](auto ref) -> std::optional<Rectangle> {
             const auto &v = ref.get();
             if (v[2] <= 0 || v[3] <= 0)
