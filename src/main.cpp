@@ -7,8 +7,10 @@
 #include "visualization.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <print>
 #include <ranges>
+#include <tuple>
 
 using namespace geometry;
 
@@ -22,6 +24,14 @@ bool isSupportedShape(const Shape &shape) {
 
 }  // namespace
 
+/*
+ * Используйте ranges чтобы оставить только фигуры,
+ * поддерживающие возможность находить пересечения между собой
+ *
+ * Затем примените монадический интерфейс для обработки результатов:
+ *     - Пересечение найдено в точке A между фигурами B и C
+ *     - Фигуры B и C не пересекаются
+ */
 void PrintAllIntersections(const Shape &shape, std::span<const Shape> others) {
     std::println("\n=== Intersections ===");
     if (!isSupportedShape(shape))
@@ -42,45 +52,75 @@ void PrintAllIntersections(const Shape &shape, std::span<const Shape> others) {
                                  });
                          });
     std::ranges::for_each(intersections, [](auto &&) {});
-    /*
-     * Используйте ranges чтобы оставить только фигуры,
-     * поддерживающие возможность находить пересечения между собой
-     *
-     * Затем примените монадический интерфейс для обработки результатов:
-     *     - Пересечение найдено в точке A между фигурами B и C
-     *     - Фигуры B и C не пересекаются
-     */
 }
 
 void PrintDistancesFromPointToShapes(Point2D p, std::span<const Shape> shapes) {
     std::println("\n=== Distance from Point Test ===");
 
-    /*
-     * Используйте ranges чтобы выбрать любые 5 фигур из списка.
-     * Затем найдите расстояния от заданной точки до всех выбранных фигур.
-     * Выведите результат в формате "Расстояние от точки P до фигуры S равно D"
-     */
+    auto first_five = shapes | views::take(5) | views::transform([&](const Shape &shape) {
+                          return std::pair{std::cref(shape), queries::DistanceToPoint(shape, p)};
+                      });
+
+    std::ranges::for_each(first_five, [&](const auto &item) {
+        std::println("Distance from point {} to shape {} is {:.2f}", p, item.first.get(), item.second);
+    });
 }
 
 void PerformShapeAnalysis(std::span<const Shape> shapes) {
     std::println("\n=== Shape Analysis ===");
 
-    /*
-     * Используйте ranges и созданные классы чтобы:
-     *     - Найти все пересечения между фигурами используя метод Bounding Box
-     *     - Найти самую высокую фигуру (чья высота наибольшая)expected
-     *     - Вывести расстояние между любыми двумя фигурами, которые поддерживают данную функциональность
-     */
+    auto collisions = utils::FindAllCollisions(shapes);
+    if (collisions.empty()) {
+        std::println("No intersections found");
+    } else {
+        std::ranges::for_each(collisions, [](const auto &pair) {
+            const auto &[a, b] = pair;
+            std::println("Intersecting shapes found: {} and {}", a, b);
+        });
+    }
+
+    if (auto highest = utils::FindHighestShape(shapes)) {
+        std::println("Tallest shape: {}", *highest);
+    } else {
+        std::println("No shapes available for analysis");
+    }
+
+    auto distances =
+        shapes | views::enumerate | views::transform([&](auto indexed) {
+            auto [i, a] = indexed;
+            return views::iota(i + 1, static_cast<long long>(shapes.size())) | views::transform([&, a](long long j) {
+                       return std::tuple{i, j, queries::DistanceBetweenShapes(a, shapes[j])};
+                   });
+        }) |
+        views::join | views::filter([](const auto &item) { return std::get<2>(item).has_value(); });
+
+    bool printed = false;
+    std::ranges::for_each(distances, [&](const auto &item) {
+        auto [i, j, dist] = item;
+        std::println("Distance between shapes {} and {} is {:.2f}", shapes[static_cast<size_t>(i)],
+                     shapes[static_cast<size_t>(j)], *dist);
+        printed = true;
+    });
+
+    if (!printed) {
+        std::println("No shape pairs support distance calculation");
+    }
 }
 
 void PerformExtraShapeAnalysis(std::span<const Shape> shapes) {
     std::println("\n=== Shape Extra Analysis ===");
 
-    /*
-     * Используйте ranges и созданные классы чтобы:
-     *     - Вывести 3 любые фигуры, которые находятся выше 50.0
-     *     - Вывести фигуры с наименьшей и с наибольшей высотами
-     */
+    auto high_shapes =
+        shapes | views::filter([](const Shape &s) { return queries::GetHeight(s) > 50.0; }) | views::take(3);
+    std::ranges::for_each(high_shapes, [](const Shape &shape) { std::println("Shape above 50.0: {}", shape); });
+
+    if (!shapes.empty()) {
+        auto [min_it, max_it] = std::ranges::minmax_element(shapes, std::ranges::less{}, queries::GetHeight);
+        std::println("Shape with minimum height: {}", *min_it);
+        std::println("Shape with maximum height: {}", *max_it);
+    } else {
+        std::println("No shapes for extra analysis");
+    }
 }
 
 int main() {
