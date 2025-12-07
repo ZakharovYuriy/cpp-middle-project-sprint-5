@@ -1,8 +1,10 @@
 #pragma once
 #include "geometry.hpp"
 #include <algorithm>
+#include <expected>
 #include <ranges>
 #include <stack>
+#include <string>
 #include <vector>
 
 namespace geometry::convex_hull {
@@ -25,6 +27,6 @@ private:
 };
 
 // Ваш код здесь
-std::vector<Point2D> GrahamScan(std::span<Point2D> points) noexcept;
+std::expected<std::vector<Point2D>, std::string> GrahamScan(std::span<Point2D> points) noexcept;
 
 }  // namespace geometry::convex_hull
