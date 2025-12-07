@@ -15,9 +15,33 @@ using namespace geometry;
 namespace rng = std::ranges;
 namespace views = std::ranges::views;
 
+namespace {
+bool isSupportedShape(const Shape &shape) {
+    return std::holds_alternative<Line>(shape) || std::holds_alternative<Circle>(shape);
+}
+
+}  // namespace
+
 void PrintAllIntersections(const Shape &shape, std::span<const Shape> others) {
     std::println("\n=== Intersections ===");
+    if (!isSupportedShape(shape))
+        return;
 
+    auto intersections = others | std::views::filter([](const Shape &other) { return isSupportedShape(other); }) |
+                         std::views::transform([&](const Shape &other) {
+                             auto intersection = intersections::GetIntersectPoint(shape, other);
+                             return intersection
+                                 .transform([&](auto point) {
+                                     std::println("The intersection is found at point {} between figures {} and {}",
+                                                  point, shape, other);
+                                     return point;
+                                 })
+                                 .or_else([&]() -> decltype(intersection) {
+                                     std::println("Figures {} and {} do not intersect", shape, other);
+                                     return std::nullopt;
+                                 });
+                         });
+    std::ranges::for_each(intersections, [](auto &&) {});
     /*
      * Используйте ranges чтобы оставить только фигуры,
      * поддерживающие возможность находить пересечения между собой
@@ -60,7 +84,8 @@ void PerformExtraShapeAnalysis(std::span<const Shape> shapes) {
 }
 
 int main() {
-    std::vector<Shape> shapes = utils::ParseShapes("circle 0 0 1.5; line 1 2 3 4; polygon 0 0 2 5; triangle 0 0 1 0 0.5 1; polygon 0 0 1 2; badshape; circle 0 0 -1");
+    std::vector<Shape> shapes = utils::ParseShapes("circle 0 0 1.5; line 1 2 3 4; polygon 0 0 2 5; triangle 0 0 1 0 "
+                                                   "0.5 1; polygon 0 0 1 2; badshape; circle 0 0 -1");
     std::println("Parsed {} shapes", shapes.size());
 
     // Выведите индекс каждой фигуры и её высоту
@@ -91,7 +116,7 @@ int main() {
     /* ваш код здесь */
 
     //
-    // Находим список точек, для построения выпуклой оболочки - convex hull - алгоритмом Грэхема 
+    // Находим список точек, для построения выпуклой оболочки - convex hull - алгоритмом Грэхема
     // Создаём из них объект класса `Polygon` и добавляем его в список shapes
     // Рисуем все фигуры
     //
