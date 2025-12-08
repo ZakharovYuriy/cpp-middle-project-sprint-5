@@ -129,6 +129,9 @@ int main() {
     std::println("Parsed {} shapes", shapes.size());
 
     // Выведите индекс каждой фигуры и её высоту
+    for (const auto &[idx, shape] : shapes | views::enumerate) {
+        std::println("Shape {} height: {:.2f}", idx, queries::GetHeight(shape));
+    }
 
     //
     // Вызываем разработанные функции
@@ -153,7 +156,15 @@ int main() {
     //
     std::vector<Point2D> points;
 
-    /* ваш код здесь */
+    auto append_points = [&points](auto &&container) {
+        for (const auto &p : container) {
+            points.push_back(p);
+        }
+    };
+
+    std::ranges::for_each(shapes, [&](const Shape &shape) {
+        std::visit([&](const auto &s) { append_points(s.Vertices()); }, shape);
+    });
 
     //
     // Находим список точек, для построения выпуклой оболочки - convex hull - алгоритмом Грэхема
@@ -161,7 +172,13 @@ int main() {
     // Рисуем все фигуры
     //
 
-    /* ваш код здесь */
+    auto points_for_hull = points;
+    if (auto hull = convex_hull::GrahamScan(points_for_hull); hull.has_value()) {
+        shapes.emplace_back(Polygon{*hull});
+        geometry::visualization::Draw(shapes);
+    } else {
+        std::println("Convex hull failed: {}", hull.error());
+    }
 
     //
     // после изучения графика - нажмите Enter чтобы продолжить выполнение и построить 3ий график
@@ -177,6 +194,14 @@ int main() {
         // После успешного завершения алгоритма - выведите результат для проверки
         // используя geometry::visualization::Draw
         //
+        if (auto triangulation = triangulation::DelaunayTriangulation(points); triangulation.has_value()) {
+            for (const auto &[idx, tri] : *triangulation | views::enumerate) {
+                std::println("Triangulation result {}: {}", idx, tri);
+            }
+            geometry::visualization::Draw(std::span<const triangulation::DelaunayTriangle>{*triangulation});
+        } else {
+            std::println("Triangulation failed: {}", triangulation.error());
+        }
     }
     return 0;
 }
