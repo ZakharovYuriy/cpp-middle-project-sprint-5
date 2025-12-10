@@ -2,7 +2,10 @@
 #include "geometry.hpp"
 
 #include <matplot/matplot.h>
+#include <filesystem>
+#include <format>
 #include <print>
+#include <string>
 
 namespace geometry::visualization {
 
@@ -10,6 +13,27 @@ template <class... Ts>
 struct Multilambda : Ts... {
     using Ts::operator()...;
 };
+
+namespace {
+std::string NextFilename() {
+    static bool cleaned = false;
+    static int plot_index = 0;
+    if (!cleaned) {
+        cleaned = true;
+        for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::current_path())) {
+            if (!entry.is_regular_file())
+                continue;
+            const auto filename = entry.path().filename().string();
+            if (entry.path().extension() == ".png" && filename.starts_with("plot_")) {
+                std::filesystem::remove(entry.path());
+            }
+        }
+    }
+    ++plot_index;
+    return std::format("plot_{}.png", plot_index);
+}
+}  // namespace
+
 auto DrawConfig()
 {
     using namespace geometry;
@@ -49,16 +73,41 @@ void Draw(std::span<geometry::Shape> shapes) {
          * 
          */
 
-        //ваш код тут
+        std::visit(Multilambda{[](const Line &line) {
+                                   const auto lines = line.Lines();
+                                   plot(lines.x, lines.y)->line_width(2).color("yellow");
+                               },
+                               [](const Triangle &triangle) {
+                                   const auto lines = triangle.Lines();
+                                   plot(lines.x, lines.y)->line_width(2).color("blue");
+                               },
+                               [](const Rectangle &rectangle) {
+                                   const auto lines = rectangle.Lines();
+                                   plot(lines.x, lines.y)->line_width(2).color("green");
+                               },
+                               [](RegularPolygon &polygon) {
+                                   const auto lines = polygon.Lines();
+                                   plot(lines.x, lines.y)->line_width(2).color("magenta");
+                               },
+                               [](const Circle &circle) {
+                                   const auto lines = circle.Lines();
+                                   plot(lines.x, lines.y)->line_width(2).color("red");
+                               },
+                               [](const Polygon &polygon) {
+                                   const auto lines = polygon.Lines();
+                                   plot(lines.x, lines.y)->line_width(2).color("cyan");
+                               }},
+                   shape);
         // Add shape number
-        const auto center = shape.visit([](auto &&s) { return s.Center(); });
+        const auto center = std::visit([](auto &&s) { return s.Center(); }, shape);
         auto t = text(center.x, center.y, std::to_string(index));
         t->font_size(14);
         t->color("black");
     }
 
-    // Display plot
-    fh->show();
+    const auto filename = NextFilename();
+    fh->save(filename);
+    std::println("Saved plot to {}", filename);
 }
 
 void Draw(std::span<const geometry::triangulation::DelaunayTriangle> triangles) {
@@ -79,8 +128,9 @@ void Draw(std::span<const geometry::triangulation::DelaunayTriangle> triangles) 
         t->color("black");
     }
 
-    // Display plot
-    fh->show();
+    const auto filename = NextFilename();
+    fh->save(filename);
+    std::println("Saved plot to {}", filename);
 }
 
 }  // namespace geometry::visualization
